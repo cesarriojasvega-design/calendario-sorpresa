@@ -856,6 +856,7 @@ const TRACKS = [{"f": "musica/01-lisa-moonlit-floor.mp3", "a": "LISA", "t": "Moo
 const musicBtn = $("#musicBtn"), playlistPanel = $("#playlistPanel");
 const mpAudio = $("#mpAudio"), mpSeek = $("#mpSeek"), mpList = $("#mpList");
 const ICON_PLAY = '<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M8 5v14l11-7z\"/></svg>', ICON_PAUSE = '<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 5h4v14H6zM14 5h4v14h-4z\"/></svg>';
+let mpBase = "musica/", mpTriedAlt = false, mpWant = false;
 let mpIndex = 0, mpLoaded = false, mpDrag = false, mpShuffle = false, mpRepeat = false, enteredTheatre = false;
 const mpFmt = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 function mpRenderList(){
@@ -895,7 +896,7 @@ function mpSetPlaying(on){
 function mpLoad(i, play){
   mpIndex = (i + TRACKS.length) % TRACKS.length;
   const t = TRACKS[mpIndex];
-  mpAudio.src = t.f; mpLoaded = true;
+  mpTriedAlt = false; mpAudio.src = mpBase + t.f.replace(/^musica\//, ""); mpLoaded = true;
   $("#mpTitle").textContent = t.t; $("#mpArtist").textContent = t.a;
   $("#mpCur").textContent = "0:00"; $("#mpDur").textContent = mpFmt(t.d); mpSeek.value = 0;
   mpMark();
@@ -903,11 +904,12 @@ function mpLoad(i, play){
   if(play) mpPlay();
 }
 function mpPlay(){
+  mpWant = true;
   if(!mpLoaded) mpLoad(mpIndex, false);
   const p = mpAudio.play();
   if(p && p.catch) p.catch(() => {});
 }
-function mpToggle(){ if(mpAudio.paused) mpPlay(); else mpAudio.pause(); }
+function mpToggle(){ if(mpAudio.paused) mpPlay(); else { mpWant = false; mpAudio.pause(); } }
 function mpNextTrack(auto){
   if(mpShuffle && TRACKS.length > 1){ let n; do { n = Math.floor(Math.random() * TRACKS.length); } while(n === mpIndex); mpLoad(n, true); }
   else mpLoad(mpIndex + 1, true);
@@ -931,8 +933,15 @@ mpAudio.addEventListener("timeupdate", () => {
 mpAudio.addEventListener("ended", () => { if(mpRepeat){ mpAudio.currentTime = 0; mpPlay(); } else mpNextTrack(true); });
 mpAudio.addEventListener("error", () => {
   if(!mpAudio.getAttribute("src")) return;
+  if(!mpTriedAlt){
+    /* Si no encuentra la canción en «musica/», prueba en la misma carpeta del index.html (y al revés). */
+    mpTriedAlt = true; mpBase = mpBase ? "" : "musica/";
+    mpAudio.src = mpBase + TRACKS[mpIndex].f.replace(/^musica\//, "");
+    if(mpWant){ const p = mpAudio.play(); if(p && p.catch) p.catch(() => {}); }
+    return;
+  }
   $("#mpTitle").textContent = "No se pudo cargar esta canción";
-  $("#mpArtist").textContent = "Revisa que la carpeta «musica» esté junto al index.html";
+  $("#mpArtist").textContent = "Revisa que los archivos .mp3 estén junto al index.html o en la carpeta «musica»";
   mpSetPlaying(false);
 });
 mpSeek.addEventListener("input", () => {
