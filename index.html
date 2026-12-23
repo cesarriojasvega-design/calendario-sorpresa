@@ -1404,6 +1404,13 @@ addEventListener("DOMContentLoaded",()=>setTimeout(()=>{
         </div>
         <div class="actions"><button class="btn btn-ghost" type="submit" id="changePin">Cambiar PIN</button></div>
       </form>
+      <section id="visitBox" aria-labelledby="visitTitle">
+        <h3 id="visitTitle">Personas que han entrado</h3>
+        <p id="visitTotal" style="font-size:52px;line-height:1.1;margin:4px 0">…</p>
+        <p id="visitInfo" class="hint" role="status"></p>
+        <ul id="visitList" style="max-height:200px;overflow:auto;padding-left:18px"></ul>
+        <div class="actions"><button class="btn btn-ghost" type="button" id="visitReload">Actualizar</button></div>
+      </section>
       <div class="actions"><button class="btn btn-ghost" type="button" id="exitEditor">Salir del editor</button></div>
       <p id="editStatus" class="hint" role="status"></p>
     </div>
@@ -1520,6 +1527,52 @@ function operationError(error){
   if(error.code?.startsWith("auth/invalid") || error.code === "auth/wrong-password") return "PIN incorrecto o cuenta sin configurar.";
   if(error.code) return "No se pudo conectar. Revisa Firebase y tu conexión.";
   return error.message || "Vuelve a intentarlo.";
+}
+
+/* Contador de personas: suma 1 la primera vez que se abre la página en cada equipo. No suma los equipos donde ya entraste como editor. */
+const CONTADOR = "https://abacus.jasoncameron.dev";
+const CONTADOR_CLAVE = "libi-96dc2a49fa95e837/personas";
+const marca = k => { try{ return localStorage.getItem(k) === "1"; }catch(e){ return false; } };
+const marcar = k => { try{ localStorage.setItem(k, "1"); }catch(e){} };
+function pedir(ruta, metodo){ return new Promise((ok, mal) => { const x = new XMLHttpRequest(); x.open(metodo || "GET", CONTADOR + ruta); x.timeout = 10000; x.onload = () => ok(x); x.onerror = x.ontimeout = mal; x.send(); }); }
+const ESPACIO = CONTADOR_CLAVE.split("/")[0];
+const valor = r => Number(JSON.parse(r.responseText).value);
+async function contarPersona(){
+  if(!location.protocol.startsWith("http") || marca("esEditor")) return;
+  try{
+    if(!marca("yaContado")){ const r = await pedir("/hit/" + CONTADOR_CLAVE); if(r.status === 200) marcar("yaContado"); }
+    try{ if(sessionStorage.getItem("entradaAnotada")) return; }catch(e){}
+    /* cada entrada recibe un número y guarda su hora (en segundos) bajo ese número */
+    const h = await pedir("/hit/" + ESPACIO + "/entradas");
+    if(h.status !== 200) return;
+    const ruta = "/create/" + ESPACIO + "/t-" + valor(h) + "?initializer=" + Math.floor(Date.now() / 1000);
+    let r = await pedir(ruta);
+    if(r.status === 404 || r.status === 405) r = await pedir(ruta, "POST");
+    if(r.status === 200 || r.status === 201){ try{ sessionStorage.setItem("entradaAnotada", "1"); }catch(e){} }
+  }catch(e){}
+}
+async function leer(ruta){
+  const r = await pedir("/get/" + ruta);
+  if(r.status === 404) return 0;
+  if(r.status !== 200) throw new Error();
+  return valor(r);
+}
+let consultando = false;
+async function verPersonas(){
+  if(consultando) return;
+  consultando = true;
+  const total = document.querySelector("#visitTotal"), info = document.querySelector("#visitInfo"), lista = document.querySelector("#visitList");
+  total.textContent = "…"; info.textContent = "Cargando…"; lista.innerHTML = "";
+  try{
+    total.textContent = String(await leer(CONTADOR_CLAVE));
+    const ultima = await leer(ESPACIO + "/entradas");
+    const numeros = Array.from({length: Math.min(20, ultima)}, (_, i) => ultima - i);
+    const horas = await Promise.all(numeros.map(n => leer(ESPACIO + "/t-" + n)));
+    const formato = new Intl.DateTimeFormat("es-PE", {weekday:"short", day:"numeric", month:"short", hour:"numeric", minute:"2-digit", timeZone:"America/Lima"});
+    horas.forEach(seg => { if(!seg) return; const li = document.createElement("li"); li.textContent = formato.format(new Date(seg * 1000)); lista.appendChild(li); });
+    info.textContent = lista.children.length ? "Últimas entradas (hora de Perú):" : "Todavía no hay entradas registradas.";
+  }catch(e){ info.textContent = "No se pudo consultar. Espera unos segundos y toca Actualizar; revisa que estés en la página publicada."; }
+  consultando = false;
 }
 
 const $ = s => document.querySelector(s);
@@ -1944,6 +1997,7 @@ async function tryPin(){
       throw new Error("PIN incorrecto.");
     }
     editorUnlocked = true;
+    marcar("esEditor");
     $("#pinInput").value = "";
     $("#pinDlg").close();
     openEditor();
@@ -1951,6 +2005,8 @@ async function tryPin(){
   finally { editorOperation = false; $("#pinEnter").disabled = false; }
 }
 $("#editBtn").addEventListener("click", openPin);
+$("#visitReload").addEventListener("click", verPersonas);
+contarPersona();
 $("#pinEnter").addEventListener("click", tryPin);
 $("#pinInput").addEventListener("keydown", e => {
   if(e.key === "Enter" && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); tryPin(); }
@@ -1995,6 +2051,7 @@ function showFiles(){
   });
 }
 function openEditor(){
+  verPersonas();
   $("#simDate").value = simDate || "";
   $("#simDate").min = `${CONFIG.year}-11-01`; $("#simDate").max = `${CONFIG.year}-12-31`;
   loadDoorIntoForm();
