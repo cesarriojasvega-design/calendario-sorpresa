@@ -1500,6 +1500,11 @@ const earlierCards = [["✦", "Arriba el telón", "Libi, diciembre en Lambayeque
 gifts.forEach((g,i) => { if(i>=11 && i<=22 && SAVED) gifts[i] = {...SAVED[i], files: g.files}; });
 gifts.forEach((gift,i) => { const previous=earlierCards[i]; if (!previous) return; if(gift.title===previous[1]) gift.title=DEFAULTS[i][1]; if(gift.msg===previous[2]) gift.msg=DEFAULTS[i][2]; });
 let opened = new Set(store.get("opened", []));
+/* una sola vez por equipo: las puertas 1 a 11 quedan como vistas y las demás sin marcar */
+if(!store.get("vistasHasta11", false)){
+  opened = new Set([1,2,3,4,5,6,7,8,9,10,11]);
+  if(store.set("opened", [...opened])) store.set("vistasHasta11", true);
+}
 let simDate = null;
 let editorUnlocked = false;
 let editorOperation = false;
