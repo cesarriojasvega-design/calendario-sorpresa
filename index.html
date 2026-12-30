@@ -2913,7 +2913,9 @@ function reveal(){
   later(()=>{doors.forEach(d=>d.classList.add("open"));rain(90)},100);
   later(()=>doors.forEach(d=>d.style.display="none"),2100);
 }
-V.onerror=()=>q("#vErr").hidden=false;
+V.onerror=()=>{if(V.getAttribute("src").startsWith("video/")){V.src="Feliz_cumple_Libi_v9.mp4";if(D.open)V.play().catch(()=>{})}else q("#vErr").hidden=false};
+V.onloadedmetadata=()=>q("#vErr").hidden=true;
+if(V.error)V.onerror();
 V.onplay=()=>{const m=document.getElementById("mpAudio");if(m)m.pause()};
 V.onended=()=>rain(120);
 q("#vGo").onclick=keys;q("#vSkip").onclick=reveal;
