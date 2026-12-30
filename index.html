@@ -1816,7 +1816,7 @@ async function openDoor(n, el){
       el.setAttribute("aria-label","Puerta "+n+", leída");
       updateOpenedCount();
     }
-    if(n === 5) openGame(); else if(n === 6) openMemory(); else if(n === 7) openMaze(); else if(n === 8) openLantern(); else if(n === 9) openPoro(); else if(n >= 12 && n <= 25) openArcade(n); else if(n >= 26 && n <= 29) openExtra(n,g); else $("#giftDlg").showModal();
+    if(n === 5) openGame(); else if(n === 6) openMemory(); else if(n === 7) openMaze(); else if(n === 8) openLantern(); else if(n === 9) openPoro(); else if(n >= 12 && n <= 25) openArcade(n); else if(n >= 26 && n <= 29) openExtra(n,g); else if(n === 30) openVault(); else $("#giftDlg").showModal();
     confetti(n===30 ? 260 : first ? 140 : 70);
   };
   {
@@ -2800,4 +2800,128 @@ service cloud.firestore {
 -->
 
 
+
+<style>
+#vDlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:0;border:0;overflow:hidden;color:#ffe3ee;font-family:Georgia,serif;text-align:center;background:radial-gradient(circle at 50% 40%,#6b1446,#12070f 70%)}
+#vDlg .st{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:16px}
+#vDlg .st.on{display:flex;animation:vIn .7s}
+@keyframes vIn{from{opacity:0;transform:scale(1.3) rotate(4deg);filter:blur(10px)}}
+#vDlg h2{margin:0;font:italic clamp(1.5rem,6vw,2.6rem)/1.2 Georgia;text-shadow:0 0 18px #ff4f9a}
+#vDlg button{font:inherit;color:inherit;cursor:pointer;background:#2a0f1f;border:2px solid #ff4f9a;border-radius:40px;padding:10px 20px;touch-action:manipulation}
+#vDlg .x{position:absolute;top:10px;right:10px;z-index:9;padding:6px 14px}
+#vDlg .key{position:absolute;font-size:3.4rem;border:0;background:none;padding:8px;filter:drop-shadow(0 0 14px #ffd36b);animation:vFly 3.2s ease-in-out infinite alternate}
+@keyframes vFly{33%{translate:22vw -9vh;rotate:40deg}66%{translate:-18vw 8vh;rotate:-35deg}100%{translate:12vw 12vh}}
+#vDlg .locks{display:flex;gap:clamp(10px,4vw,40px)}
+#vDlg .lk{width:clamp(88px,26vw,150px);aspect-ratio:1;border-radius:50%;padding:0;font-size:2.8rem;user-select:none;-webkit-user-select:none;touch-action:none;background:conic-gradient(#ff4f9a var(--p,0%),#3a1a2c 0)}
+#vDlg .lk span{display:block;pointer-events:none;rotate:var(--r,0deg)}
+#vDlg .lk.ok{box-shadow:0 0 30px #ff4f9a}
+#vDlg .code{font-size:3rem;letter-spacing:.3em;min-height:1.3em}
+#vDlg .pad{display:grid;grid-template-columns:repeat(3,70px);gap:12px}
+#vDlg .pad button{height:70px;padding:0;font-size:1.6rem}
+#vDlg .bad{animation:vBad .4s}@keyframes vBad{25%{translate:-14px}75%{translate:14px}}
+#vVideo{width:min(96vw,128vh);max-height:74dvh;aspect-ratio:16/9;background:#000;border:3px solid #ff4f9a;border-radius:14px;box-shadow:0 0 60px #ff4f9a99}
+#vDlg .door{position:absolute;top:0;bottom:0;width:50%;z-index:6;background:repeating-linear-gradient(90deg,#8d1750 0 24px,#5a0c32 24px 48px);transition:transform 1.8s cubic-bezier(.7,0,.2,1);display:none}
+#vDlg .door.l{left:0}#vDlg .door.r{right:0}
+#vDlg .door.open.l{transform:translateX(-101%)}#vDlg .door.open.r{transform:translateX(101%)}
+#vDlg .rain{position:absolute;top:-8vh;pointer-events:none;z-index:8;animation:vRain 3s linear forwards}
+#vDlg .grid{display:grid;grid-template-columns:repeat(3,84px);gap:10px}
+#vDlg .grid button{height:84px;padding:0;border-radius:14px;font-size:2rem}
+#vDlg .sim{grid-template-columns:repeat(2,120px)}#vDlg .sim button{height:120px;font-size:3rem}
+#vDlg .sim button.lit{background:#ff4f9a;box-shadow:0 0 35px #ff4f9a;scale:1.08}
+#vDlg .candles{display:grid;grid-template-columns:repeat(7,42px);gap:8px}
+#vDlg .candles button{border:0;background:none;padding:0;height:64px;font-size:1.8rem}
+@keyframes vRain{to{translate:0 115dvh;rotate:540deg}}
+</style>
+<dialog id="vDlg" aria-label="La bóveda del día 30">
+<button class="x" id="vX" type="button">✕</button>
+<div class="st" data-s="0"><h2>🔐 La bóveda de Libi<br>está tiene 6 retos</h2><button type="button" id="vGo">Aceptar la misión 💖</button><button type="button" id="vSkip" hidden>Ya la abrí: ver el video ▶</button></div>
+<div class="st" data-s="1"><h2>¡Las llaves se escaparon!<br>Atrapa las 3</h2><p id="vCount">0 / 3 🗝️</p></div>
+<div class="st" data-s="2"><h2>Mantén presionado cada candado<br>para girar su llave</h2><div class="locks"></div></div>
+<div class="st" data-s="5"><h2>Encuentra las 6 parejas</h2><div class="grid" id="vMemo"></div></div>
+<div class="st" data-s="6"><h2>Repite la secuencia</h2><p id="vSay"></p><div class="grid sim" id="vSim"></div></div>
+<div class="st" data-s="7"><h2>Apaga tus 21 velitas 🎂<br><small>pide un deseo</small></h2><div class="candles" id="vCan"></div></div>
+<div class="st" data-s="3"><h2>Último código:<br>¿cuántos años cumples?</h2><div class="code" id="vCode">_ _</div><div class="pad"></div></div>
+<div class="st" data-s="4"><h2>¡Feliz cumpleaños, Libi! 🎂</h2><video id="vVideo" controls playsinline preload="metadata" src="video/Feliz_cumple_Libi_v9.mp4"></video><p id="vErr" hidden>No encuentro el video: ponlo en la carpeta «video», junto a index.html.</p><div><button type="button" id="vAgain">↻ Verlo otra vez</button> <button type="button" id="vLetter">💌 Leer mi carta</button></div></div>
+<div class="door l"></div><div class="door r"></div>
+</dialog>
+<script>
+(()=>{
+const D=document.getElementById("vDlg"),q=s=>D.querySelector(s),V=q("#vVideo");
+let caught=0,opened=0,code="",timers=[];
+const later=(f,t)=>timers.push(setTimeout(f,t));
+const go=n=>D.querySelectorAll(".st").forEach(e=>e.classList.toggle("on",e.dataset.s==n));
+const rain=n=>{for(let i=0;i<n;i++){const e=document.createElement("i");e.className="rain";e.textContent=["💖","🖤","✨","🎀","🗝️","🎂"][i%6];e.style.cssText=`left:${Math.random()*96}vw;font-size:${1+Math.random()*2}rem;animation-delay:${Math.random()*1.5}s`;e.onanimationend=()=>e.remove();D.append(e);}};
+const sound=()=>{try{sfx("open")}catch(e){}};
+function keys(){
+  caught=0;q("#vCount").textContent="0 / 3 🗝️";D.querySelectorAll(".key").forEach(k=>k.remove());go(1);
+  [[14,22],[68,42],[36,72]].forEach(([x,y],i)=>{const k=document.createElement("button");k.type="button";k.className="key";k.textContent="🗝️";k.setAttribute("aria-label","Llave "+(i+1));k.style.cssText=`left:${x}vw;top:${y}dvh;animation-delay:-${i}s`;
+    k.onclick=()=>{k.remove();sound();q("#vCount").textContent=++caught+" / 3 🗝️";if(caught===3)later(locks,500)};q('[data-s="1"]').append(k);});
+}
+function locks(){
+  opened=0;go(2);const box=q(".locks");box.replaceChildren();
+  ["🖤","💖","👑"].forEach(icon=>{const b=document.createElement("button");b.type="button";b.className="lk";b.innerHTML="<span>🔒</span>";b.setAttribute("aria-label","Candado "+icon);
+    let p=0,t=null;
+    const stop=()=>{clearInterval(t);t=null};
+    const start=e=>{e.preventDefault();if(t||p>=100)return;t=setInterval(()=>{p+=4;b.style.setProperty("--p",p+"%");b.style.setProperty("--r",p*3.6+"deg");if(p>=100){stop();b.classList.add("ok");b.firstChild.textContent=icon;sound();if(++opened===3){rain(40);later(memo,900)}}},50)};
+    b.onpointerdown=start;b.onpointerup=b.onpointerleave=b.onpointercancel=stop;
+    b.onkeydown=e=>{if(e.key===" "||e.key==="Enter")start(e)};b.onkeyup=stop;b.oncontextmenu=e=>e.preventDefault();box.append(b);});
+}
+const btn=(box,text,label)=>{const b=document.createElement("button");b.type="button";b.textContent=text;b.setAttribute("aria-label",label);box.append(b);return b};
+function memo(){
+  go(5);const box=q("#vMemo");box.replaceChildren();let first=null,busy=false,pairs=0;
+  const c=["🖤","💖","👑","🎀","🎤","🐰"];
+  c.concat(c).sort(()=>Math.random()-.5).forEach((x,i)=>{const b=btn(box,"❔","Carta "+(i+1));
+    b.onclick=()=>{if(busy||b.textContent!=="❔")return;b.textContent=x;
+      if(!first){first=b;return}
+      const a=first;first=null;
+      if(a.textContent===x){sound();if(++pairs===6){rain(30);later(simon,900)}}
+      else{busy=true;later(()=>{a.textContent=b.textContent="❔";busy=false},700)}};});
+}
+function simon(){
+  go(6);const box=q("#vSim"),say=q("#vSay");box.replaceChildren();
+  let seq=[],i=0,round=3,busy=true;
+  const flash=b=>{b.classList.add("lit");later(()=>b.classList.remove("lit"),350)};
+  const pads=["🖤","💖","👑","🎀"].map((x,n)=>{const b=btn(box,x,"Botón "+(n+1));
+    b.onclick=()=>{if(busy)return;flash(b);
+      if(n!==seq[i]){busy=true;say.textContent="¡Uy! Mira otra vez 👀";later(play,900);return}
+      if(++i<seq.length)return;
+      busy=true;sound();
+      if(round===5){rain(30);later(candles,900)}else{round++;later(play,800)}};
+    return b;});
+  function play(){
+    busy=true;i=0;seq=Array.from({length:round},()=>Math.random()*4|0);say.textContent="Ronda "+(round-2)+" de 3 · mira…";
+    seq.forEach((n,k)=>later(()=>flash(pads[n]),600+k*600));
+    later(()=>{busy=false;say.textContent="¡Tu turno!"},600+round*600);
+  }
+  play();
+}
+function candles(){
+  go(7);const box=q("#vCan");box.replaceChildren();let left=21;
+  for(let n=1;n<=21;n++){const b=btn(box,"🕯️","Velita "+n);
+    b.onclick=()=>{b.disabled=true;b.textContent="💨";sound();if(!--left){rain(40);later(()=>{code="";q("#vCode").textContent="_ _";go(3)},900)}};}
+}
+[1,2,3,4,5,6,7,8,9,0].forEach(n=>{const b=document.createElement("button");b.type="button";b.textContent=n;if(!n)b.style.gridColumn="2";
+  b.onclick=()=>{if(code.length>1)return;code+=n;q("#vCode").textContent=code;
+    if(code.length<2)return;
+    if(code==="21")reveal();else{const c=q("#vCode");c.classList.add("bad");later(()=>{c.classList.remove("bad");code="";c.textContent="_ _"},600)}};
+  q(".pad").append(b);});
+function reveal(){
+  try{localStorage.setItem("boveda30","1")}catch(e){}
+  const m=document.getElementById("mpAudio");if(m)m.pause();
+  const doors=D.querySelectorAll(".door");doors.forEach(d=>{d.classList.remove("open");d.style.display="block"});
+  go(4);V.currentTime=0;V.play().catch(()=>{});
+  later(()=>{doors.forEach(d=>d.classList.add("open"));rain(90)},100);
+  later(()=>doors.forEach(d=>d.style.display="none"),2100);
+}
+V.onerror=()=>q("#vErr").hidden=false;
+V.onplay=()=>{const m=document.getElementById("mpAudio");if(m)m.pause()};
+V.onended=()=>rain(120);
+q("#vGo").onclick=keys;q("#vSkip").onclick=reveal;
+q("#vAgain").onclick=()=>{V.currentTime=0;V.play()};
+q("#vLetter").onclick=()=>{D.close();document.getElementById("giftDlg").showModal()};
+q("#vX").onclick=()=>D.close();
+D.addEventListener("close",()=>{timers.forEach(clearTimeout);timers=[];V.pause();D.querySelectorAll(".door").forEach(d=>d.style.display="none")});
+window.openVault=()=>{let done=false;try{done=localStorage.getItem("boveda30")==="1"}catch(e){}q("#vSkip").hidden=!done;go(0);D.showModal()};
+})();
+</script>
 </body></html>
